@@ -76,6 +76,15 @@ Compile Python files into a single flat text ledger separated by 4 blank lines f
 python code-knot.py /path/to/src -i "*.py" -m txt -s 4 -o codebase_backup.txt
 ```
 
+### 4. Bundling Specific Files Directly (No Wildcards)
+If you need to combine specific files rather than entire extensions, list them directly inside the inclusion parameter:
+
+```bash
+python code-knot.py /path/to/project -i "main.c, support.c" -l -n -o review_package.html
+```
+
+* **Use-Case (On-the-Go Code Review):** Imagine a reviewer who is traveling and only has a tablet on hand without any development environment installed. A developer can package just the modified files for review. The reviewer receives a single `review_package.html` file, opens it in any mobile browser, uses the top anchors to jump between files, and can comfortably leverage the browser's native **Back** button/gesture to return to the file list.
+
 ---
 
 ## License
