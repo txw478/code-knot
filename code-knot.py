@@ -1,0 +1,379 @@
+import argparse
+import datetime
+import fnmatch
+import html
+import os
+import sys
+import time
+from pathlib import Path
+from string import Template
+
+# Встроенный черный список расширений и папок (уровень защиты 1)
+DEFAULT_IGNORE_PATTERNS = [
+    # Папки
+    "*.git*", "*__pycache__*", "*.idea*", "*.vscode*", "*node_modules*", "*venv*", "*.metadata*",
+    # Архивы
+    "*.zip", "*.rar", "*.7z", "*.tar", "*.gz", "*.bz2",
+    # Исполняемые файлы и библиотеки
+    "*.exe", "*.dll", "*.so", "*.dylib", "*.bin", "*.msi", "*.obj", "*.o", "*.a", "*.lib",
+    # Изображения и шрифты
+    "*.png", "*.jpg", "*.jpeg", "*.gif", "*.ico", "*.bmp", "*.svg", "*.ttf", "*.woff", "*.woff2",
+    # Документы и медиа
+    "*.pdf", "*.doc", "*.docx", "*.xls", "*.xlsx", "*.mp3", "*.mp4", "*.avi", "*.mkv",
+    # Базы данных и кэш
+    "*.db", "*.sqlite", "*.sqlite3", "*.pyc", "*.pyo", "*.pyd", ".DS_Store"
+]
+
+def parse_gitignore(input_dir):
+    """Считывает простые правила из .gitignore, если он существует."""
+    patterns = []
+    gitignore_path = Path(input_dir) / ".gitignore"
+    if gitignore_path.exists():
+        try:
+            with open(gitignore_path, "r", encoding="utf-8", errors="ignore") as f:
+                for line in f:
+                    line = line.strip()
+                    # Пропускаем пустые строки и комментарии
+                    if line and not line.startswith("#"):
+                        # Если правило описывает папку (например, "build/"),
+                        # превращаем его в маску для fnmatch
+                        if line.endswith("/"):
+                            patterns.append(f"*{line}*")
+                            patterns.append(line[:-1])
+                        else:
+                            patterns.append(f"*{line}*")
+                            patterns.append(line)
+        except Exception:
+            pass  # Если не удалось прочитать, просто игнорируем
+    return patterns
+
+def is_binary_file(file_path):
+    """Проверяет файл на наличие нулевого байта в начале (уровень защиты 2)."""
+    try:
+        with open(file_path, "rb") as f:
+            chunk = f.read(1024)
+            if b"\x00" in chunk:
+                return True
+    except Exception:
+        return True  # Если файл нельзя открыть на чтение, считаем его бинарным/недоступным
+    return False
+
+def matches_any_pattern(filename, patterns):
+    """Проверяет, подходит ли имя файла или путь под какую-либо маску."""
+    for pattern in patterns:
+        if fnmatch.fnmatch(filename, pattern) or fnmatch.fnmatch(os.path.basename(filename), pattern):
+            return True
+    return False
+
+def generate_html(title, code_blocks, args):
+    """Формирует итоговый HTML-файл на основе шаблона string.Template."""
+    html_template = Template("""<!DOCTYPE html>
+<html lang="ru">
+<head>
+    <meta charset="UTF-8">
+    <title>${project_title}</title>
+    <style>
+        body {
+            background-color: ${bg_color};
+            color: ${text_color};
+            font-family: sans-serif;
+            margin: 0;
+            padding: 20px;
+        }
+        .header {
+            text-align: center;
+            margin-bottom: 30px;
+            color: ${title_color};
+        }
+        .toc-container {
+            margin-bottom: 40px;
+            padding: 15px;
+            border: 1px solid rgba(128, 128, 128, 0.3);
+            border-radius: 4px;
+            background-color: rgba(128, 128, 128, 0.05);
+        }
+        .toc-title {
+            font-weight: bold;
+            margin-bottom: 10px;
+            color: ${text_color};
+        }
+        .toc-list {
+            margin: 0;
+            padding-left: 20px;
+            font-family: monospace;
+            font-size: 14px;
+        }
+        .toc-item a {
+            color: ${title_color};
+            text-decoration: none;
+        }
+        .toc-item a:hover {
+            text-decoration: underline;
+        }
+        .file-container {
+            margin-bottom: ${margin_bottom}px;
+            border: 1px solid rgba(128, 128, 128, 0.2);
+            border-radius: 4px;
+            padding: 15px;
+            background-color: rgba(128, 128, 128, 0.03);
+        }
+        .file-path {
+            font-family: monospace;
+            font-weight: bold;
+            color: ${title_color};
+            margin-bottom: 10px;
+            border-bottom: 1px solid rgba(128, 128, 128, 0.2);
+            padding-bottom: 5px;
+        }
+        .code-table {
+            border-collapse: collapse;
+            width: 100%;
+            font-family: ${font_family};
+            font-size: 14px;
+            line-height: 1.5;
+            white-space: pre;
+        }
+        .line-num {
+            text-align: right;
+            padding-right: 15px;
+            color: rgba(128, 128, 128, 0.6);
+            user-select: none;
+            width: 1%;
+            white-space: nowrap;
+            border-right: 1px solid rgba(128, 128, 128, 0.2);
+        }
+        .code-cell {
+            padding-left: 15px;
+            text-align: left;
+        }
+        .code-raw {
+            font-family: ${font_family};
+            font-size: 14px;
+            line-height: 1.5;
+            white-space: pre-wrap;
+            word-wrap: break-word;
+            margin: 0;
+        }
+    </style>
+</head>
+<body>
+    <div class="header">
+        <h1>${project_title}</h1>
+    </div>
+    
+    ${toc_block}
+    
+    ${content}
+</body>
+</html>
+""")
+
+    # Генерируем оглавление (TOC), если включен флаг -l
+    toc_block = ""
+    if args.file_list and code_blocks:
+        toc_items = []
+        for idx, (file_path, _) in enumerate(code_blocks):
+            # Создаем безопасный ID для ссылки (заменяем спецсимволы на дефисы)
+            file_id = f"file-{idx}"
+            safe_path = html.escape(file_path)
+            toc_items.append(f'<li class="toc-item"><a href="#{file_id}">{safe_path}</a></li>')
+        
+        toc_block = (
+            '<div class="toc-container">\n'
+            '    <div class="toc-title">Содержание проекта:</div>\n'
+            '    <ul class="toc-list">\n'
+            + "\n".join(toc_items) +
+            '\n    </ul>\n'
+            '</div>\n'
+        )
+
+    blocks_html = []
+    margin_px = args.spacing * 22
+
+    # Собираем сами блоки с кодом
+    for idx, (file_path, lines) in enumerate(code_blocks):
+        file_id = f"file-{idx}"
+        safe_path = html.escape(file_path)
+        
+        # Добавляем id="file-X" к контейнеру, чтобы на него вела ссылка из оглавления
+        block = f'<div class="file-container" id="{file_id}">\n<div class="file-path">{safe_path}</div>\n'
+        
+        if args.line_numbers:
+            block += '<table class="code-table">\n'
+            for line_idx, line in enumerate(lines, 1):
+                safe_line = html.escape(line.rstrip('\r\n'))
+                block += f'<tr><td class="line-num">{line_idx}</td><td class="code-cell">{safe_line}</td></tr>\n'
+            block += '</table>\n'
+        else:
+            block += '<pre class="code-raw">'
+            for line in lines:
+                block += html.escape(line)
+            block += '</pre>\n'
+            
+        block += '</div>\n'
+        blocks_html.append(block)
+
+    return html_template.substitute(
+        project_title=html.escape(title),
+        bg_color=args.bg_color,
+        text_color=args.text_color,
+        title_color=args.title_color,
+        font_family=args.font_family,
+        margin_bottom=margin_px,
+        toc_block=toc_block,
+        content="".join(blocks_html)
+    )
+
+
+def generate_txt(title, code_blocks, args):
+    """Формирует итоговый текстовый файл."""
+    separator = "=" * 80 + "\n"
+    spacing_lines = "\n" * args.spacing
+    
+    content = f"ПРОЕКТ: {title}\n" + separator + "\n"
+    
+    for file_path, lines in code_blocks:
+        content += f"ФАЙЛ: {file_path}\n" + separator
+        
+        for idx, line in enumerate(lines, 1):
+            if args.line_numbers:
+                content += f"{idx:5}: {line}"
+            else:
+                content += line
+                
+        if not content.endswith('\n'):
+            content += '\n'
+        content += separator + spacing_lines
+        
+    return content
+
+def main():
+    start_time = time.time()
+    
+    # Настройка парсера аргументов командной строки
+    parser = argparse.ArgumentParser(description="Объединение исходных кодов проекта в один файл.")
+    
+    #parser.add_argument("-i", "--input", default=".", help="Путь к папке проекта (по умолчанию: текущая).")
+    parser.add_argument("input", help="Путь к папке проекта.")
+    parser.add_argument("-i", "--input-files", default="", help="Маски включаемых файлов через запятую (например: *.h,*.c).")
+    parser.add_argument("-l", "--file-list", action="store_true", help="HTML: Добавить список файлов с быстрыми ссылками в начале страницы.")
+
+
+    parser.add_argument("-o", "--output", default=None, help="Путь к выходящему файлу (по умолчанию авто-имя).")
+    parser.add_argument("-m", "--mode", choices=["html", "txt"], default="html", help="Формат результата: html или txt.")
+    parser.add_argument("-t", "--title", default=None, help="Название проекта (по умолчанию: имя папки).")
+    parser.add_argument("-s", "--spacing", type=int, default=2, help="Интервал между файлами в строках (по умолчанию: 2).")
+    parser.add_argument("-n", "--line-numbers", action="store_true", help="Включить нумерацию строк.")
+    parser.add_argument("-e", "--exclude", default="", help="Дополнительные маски исключений через запятую.")
+    parser.add_argument("-eg", "--use-gitignore", action="store_true", help="Использовать правила из .gitignore.")
+    parser.add_argument("-q", "--quiet", action="store_true", help="Отключить подробный вывод прогресса.")
+    
+    # Специфичные настройки для HTML
+    parser.add_argument("--bg-color", default="#ffffff", help="HTML: Цвет фона страницы.")
+    parser.add_argument("--text-color", default="#000000", help="HTML: Цвет текста кода.")
+    parser.add_argument("--title-color", default="#0056b3", help="HTML: Цвет заголовков.")
+    parser.add_argument("--font-family", default="Consolas, Monaco, 'Courier New', monospace", help="HTML: Шрифт кода.")
+
+    args = parser.parse_args()
+
+    input_path = Path(args.input).resolve()
+    if not input_path.is_dir():
+        print(f"Ошибка: Указанный путь не является директорией: {input_path}")
+        sys.exit(1)
+
+    # Определение заголовка проекта
+    project_title = args.title if args.title else input_path.name
+    if not project_title: # На случай, если выбрали корень диска
+        project_title = "My_Project"
+
+    # Формирование имени файла по умолчанию
+    if not args.output:
+        timestamp = datetime.datetime.now().strftime("%Y%m%d_%H%M%S")
+        safe_title = "".join([c if c.isalnum() or c in "-_" else "_" for c in project_title])
+        args.output = f"{safe_title}_{timestamp}.{args.mode}"
+
+    # Сбор всех шаблонов игнорирования
+    ignore_patterns = list(DEFAULT_IGNORE_PATTERNS)
+    if args.exclude:
+        user_patterns = [p.strip() for p in args.exclude.split(",") if p.strip()]
+        ignore_patterns.extend(user_patterns)
+    if args.use_gitignore:
+        ignore_patterns.extend(parse_gitignore(input_path))
+
+    # Сбор файлов проекта
+    code_blocks = []
+    files_added = 0
+    files_ignored = 0
+
+    # Подготовка масок для включения (белый список)
+    include_patterns = [p.strip() for p in args.input_files.split(",") if p.strip()]
+
+    # Обходим дерево папок
+    for root, dirs, files in os.walk(input_path):
+        # Фильтруем папки на лету (черный список)
+        dirs[:] = [d for d in dirs if not matches_any_pattern(os.path.join(root, d), ignore_patterns)]
+        
+        for file in files:
+            full_path = os.path.join(root, file)
+            rel_path = os.path.relpath(full_path, input_path)
+            
+            # Проверка по белому списку (если он задан)
+            if include_patterns and not matches_any_pattern(rel_path, include_patterns):
+                # Файл не подходит под маску включения, пропускаем его тихо (без спама в консоль)
+                continue
+
+            # Проверка по маскам (черный список + .gitignore + кастомные)
+            if matches_any_pattern(rel_path, ignore_patterns):
+                files_ignored += 1
+                if not args.quiet:
+                    print(f"[ПРОПУЩЕН (исключение)]: {rel_path}")
+                continue
+
+            # Проверка на бинарность    
+            if is_binary_file(full_path):
+                files_ignored += 1
+                if not args.quiet:
+                    print(f"[ПРОПУЩЕН (бинарный)]:    {rel_path}")
+                continue
+
+            # Чтение текстового контента    
+            try:
+                with open(full_path, "r", encoding="utf-8", errors="replace") as f:
+                    lines = [line.expandtabs(4) for line in f.readlines()]
+                    code_blocks.append((rel_path, lines))
+                    files_added += 1
+                    if not args.quiet:
+                        print(f"[ДОБАВЛЕН]:              {rel_path}")
+            except Exception as e:
+                files_ignored += 1
+                if not args.quiet:
+                    print(f"[ОШИБКА ЧТЕНИЯ]:         {rel_path} ({e})")
+
+
+    # Генерация файла результата на основе выбранного режима
+    if args.mode == "html":
+        output_content = generate_html(project_title, code_blocks, args)
+    else:
+        output_content = generate_txt(project_title, code_blocks, args)
+    
+    # Запись в файл
+    try:
+        with open(args.output, "w", encoding="utf-8") as f:
+            f.write(output_content)
+    except Exception as e:
+        print(f"\nОшибка при записи файла результата: {e}")
+        sys.exit(1)
+
+    # Итоговая статистика
+    duration = time.time() - start_time
+    print("\n" + "=" * 40)
+    print(" РЕЗУЛЬТАТ ОБРАБОТКИ")
+    print("=" * 40)
+    print(f"Создан файл: {args.output}")
+    print(f"Добавлено файлов: {files_added}")
+    print(f"Пропущено файлов: {files_ignored}")
+    print(f"Время выполнения: {duration:.2f} сек.")
+
+# --------- MAIN ------------
+if __name__ == "__main__":
+    main()

@@ -1,0 +1,83 @@
+# CodeKnot CLI
+
+A lightweight Python command-line tool designed to consolidate multiple source code files from a directory into a single, well-formatted, self-contained HTML page or a plain text document. 
+
+It is ideal for code reviews, offline archiving, printing source trees, or sharing compact codebases as a single file.
+
+## Features
+
+- **Inclusion & Exclusion Filtering**: Supports explicit inclusion masks (`--input-files`) and automated exclusion parsing directly from existing `.gitignore` files.
+- **HTML Layout**: Renders an IDE-like monospace code structure preserving indentation, featuring an optional Table of Contents (TOC) driven by native HTML anchors.
+- **Tab Normalization**: Automatically converts mixed indentation, preventing layouts from breaking in browsers.
+- **Zero External Dependencies**: Built strictly using the Python Standard Library.
+
+---
+
+## Installation
+
+Just download `code-knot.py` and run it directly with your Python interpreter:
+
+```bash
+python code-knot.py [PATH] [OPTIONS]
+```
+
+---
+
+## CLI Reference
+
+### Required Arguments
+* `input` (Positional): Path to the target project directory. Use `.` for the current working directory.
+
+### Optional Selection & Control Flags
+
+| Flag | Long Option | Default | Description |
+| :--- | :--- | :--- | :--- |
+| `-i` | `--input-files` | `""` | Inclusion white-list. Comma-separated file masks to include (e.g., `*.c,*.h`). If empty, all non-binary files are processed. |
+| `-e` | `--exclude` | `""` | Comma-separated black-list patterns (e.g., `*.bat,*.log`). |
+| `-eg`| `--use-gitignore`| *Disabled* | Flag. Parses the `.gitignore` file in the root of the input directory and appends rules to the blacklist. |
+| `-q` | `--quiet` | *Disabled* | Flag. Disables verbose console output for every processed file. Shows only the final report. |
+
+### Layout & Formatting Options (HTML & TXT)
+
+| Flag | Long Option | Default | Description |
+| :--- | :--- | :--- | :--- |
+| `-o` | `--output` | *Auto-gen* | Name of the output file. Defaults to `[ProjectFolderName]_[YYYYMMDD_HHMMSS].[mode]`. |
+| `-m` | `--mode` | `html` | Output document format. Choices: `html`, `txt`. |
+| `-t` | `--title` | Project folder name| Custom project title displayed in the header. |
+| `-s` | `--spacing` | `2` | Number of blank lines acting as vertical margins between file blocks. |
+| `-n` | `--line-numbers` | *Disabled* | Flag. Enables absolute line numbering column for each file block. |
+| `-l` | `--file-list` | *Disabled* | Flag (HTML only). Generates an interactive Table of Contents with jump-anchors at the top of the file. |
+
+### HTML Styling Arguments
+- `--bg-color` : Document background color (Default: `#ffffff`).
+- `--text-color` : Code block text color (Default: `#000000`).
+- `--title-color` : Headers, links, and file paths color (Default: `#0056b3`).
+- `--font-family` : Monospace font stack (Default: `Consolas, Monaco, 'Courier New', monospace`).
+
+---
+
+## Practical Examples
+
+### 1. Code Review Setup (C/C++ Header Audit)
+Consolidate only header files from a source directory, generate a jump-list at the top, and apply line numbers for tracking:
+```bash
+python code-knot.py /path/to/project -i "*.h" -l -n
+```
+
+### 2. High-Contrast Dark Theme
+Export an entire web project codebase skipping standard dependencies via `.gitignore` rules into a custom dark mode palette:
+```bash
+python code-knot.py . -eg --bg-color "#1e1e1e" --text-color "#d4d4d4" --title-color "#4fc1ff"
+```
+
+### 3. Plain Text Assembly
+Compile Python files into a single flat text ledger separated by 4 blank lines for traditional textual diffing or storage pipelines:
+```bash
+python code-knot.py /path/to/src -i "*.py" -m txt -s 4 -o codebase_backup.txt
+```
+
+---
+
+## License
+
+This utility is distributed under the MIT License. Feel free to fork, modify, and integrate it into your automated deployment pipelines.
