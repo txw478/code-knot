@@ -33,6 +33,7 @@ python code-knot.py [PATH] [OPTIONS]
 | Flag | Long Option | Default | Description |
 | :--- | :--- | :--- | :--- |
 | `-i` | `--input-files` | `""` | Inclusion white-list. Comma-separated file masks to include (e.g., `*.c,*.h`). If empty, all non-binary files are processed. |
+| `-it`| `--input-file-list`| `None` | Path to a plain text file containing a list of specific files or patterns to include (one per line). Ideal for strict or repetitive builds. |
 | `-e` | `--exclude` | `""` | Comma-separated black-list patterns (e.g., `*.bat,*.log`). |
 | `-eg`| `--use-gitignore`| *Disabled* | Flag. Parses the `.gitignore` file in the root of the input directory and appends rules to the blacklist. |
 | `-q` | `--quiet` | *Disabled* | Flag. Disables verbose console output for every processed file. Shows only the final report. |
