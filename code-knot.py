@@ -256,6 +256,7 @@ def main():
     #parser.add_argument("-i", "--input", default=".", help="Путь к папке проекта (по умолчанию: текущая).")
     parser.add_argument("input", help="Путь к папке проекта.")
     parser.add_argument("-i", "--input-files", default="", help="Маски включаемых файлов через запятую (например: *.h,*.c).")
+    parser.add_argument("-it", "--input-file-list", default=None, help="Путь к текстовому файлу со списком включаемых файлов/масок (по одной на строку).")
     parser.add_argument("-l", "--file-list", action="store_true", help="HTML: Добавить список файлов с быстрыми ссылками в начале страницы.")
 
 
@@ -305,8 +306,34 @@ def main():
     files_added = 0
     files_ignored = 0
 
-    # Подготовка масок для включения (белый список)
-    include_patterns = [p.strip() for p in args.input_files.split(",") if p.strip()]
+    
+    ### # Подготовка масок для включения (белый список)
+    ### include_patterns = [p.strip() for p in args.input_files.split(",") if p.strip()]
+    
+    # ----
+    # Собираем маски для включения (белый список)
+    include_patterns = []
+    
+    # Источник 1: Из командной строки (-i)
+    if args.input_files:
+        include_patterns.extend([p.strip() for p in args.input_files.split(",") if p.strip()])
+        
+    # Источник 2: Из текстового файла списка (-it)
+    if args.input_file_list:
+        list_path = Path(args.input_file_list).resolve()
+        if list_path.is_file():
+            try:
+                with open(list_path, "r", encoding="utf-8", errors="ignore") as lf:
+                    for line in lf:
+                        line = line.strip()
+                        # Пропускаем пустые строки и комментарии, если они есть
+                        if line and not line.startswith("#"):
+                            include_patterns.append(line)
+            except Exception as e:
+                print(f"Предупреждение: Не удалось прочитать файл списка {args.input_file_list}: {e}")
+        else:
+            print(f"Предупреждение: Файл списка не найден: {args.input_file_list}")
+    # ----
 
     # Обходим дерево папок
     for root, dirs, files in os.walk(input_path):

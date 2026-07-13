@@ -85,6 +85,26 @@ python code-knot.py /path/to/project -i "main.c, support.c" -l -n -o review_pack
 
 * **Use-Case (On-the-Go Code Review):** Imagine a reviewer who is traveling and only has a tablet on hand without any development environment installed. A developer can package just the modified files for review. The reviewer receives a single `review_package.html` file, opens it in any mobile browser, uses the top anchors to jump between files, and can comfortably leverage the browser's native **Back** button/gesture to return to the file list.
 
+
+### 5. AI Prompt & Context Packaging (LLM / Coding Agents)
+When working with AI models (e.g., ChatGPT, Claude, DeepSeek) or coding agents, you often need to provide the entire project context at once. To avoid copying files manually or wasting tokens on binary clutter, you can flatten your source tree into a single lightweight text ledger:
+
+```bash
+python code-knot.py /path/to/project -eg -m txt -s 3 -o project_context.txt
+```
+
+* **Use-Case:** This command filters out compiler artifacts, node modules, and assets using your `.gitignore` (`-eg`), then formats all source code into `project_context.txt`. You can drag-and-drop this single file directly into the AI chat interface. The clear file path headers and strict indentation allow the model to immediately grasp your system architecture and generate accurate refactoring or debugging solutions.
+
+
+### 6. Combining File Lists and Dynamic Masks
+For repetitive builds, you can maintain a static list of specific files or patterns in a plain text file (e.g., `files_to_pack.txt`), where each line represents a file name or path. You can combine this file list with dynamic CLI inclusions:
+
+```bash
+python code-knot.py /path/to/project -it files_to_pack.txt -i "*.md" -l -n
+```
+
+* **Use-Case:** If `files_to_pack.txt` contains core files like `main.c` and `iodriver.h`, this command will automatically bundle those specific core files **AND** search the directory for any markdown (`*.md`) documentation files on the fly. Both sources are merged into a single comprehensive HTML package with line numbers and a table of contents.
+
 ---
 
 ## License
