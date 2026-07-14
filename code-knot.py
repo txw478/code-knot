@@ -8,6 +8,7 @@ import time
 from pathlib import Path
 from string import Template
 
+program_name = "code-knot"
 version_major = 0
 version_minor = 1
 
@@ -252,9 +253,9 @@ def generate_txt(title, code_blocks, args):
 
 def main():
 
-    global version_major, version_minor
+    global program_name, version_major, version_minor
 
-    print(f"code-knot {version_major}.{version_minor}")
+    print(f"{program_name} {version_major}.{version_minor}")
 
     # Настройка парсера аргументов командной строки
     parser = argparse.ArgumentParser(description="Объединение исходных кодов проекта в один файл.")
