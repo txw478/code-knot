@@ -180,7 +180,7 @@ def generate_html(title, code_blocks, args):
         
         toc_block = (
             '<div class="toc-container">\n'
-            '    <div class="toc-title">Files:</div>\n'
+            '    <div class="toc-title">Файлы:</div>\n'
             '    <ul class="toc-list">\n'
             + "\n".join(toc_items) +
             '\n    </ul>\n'
@@ -294,13 +294,42 @@ def main():
         safe_title = "".join([c if c.isalnum() or c in "-_" else "_" for c in project_title])
         args.output = f"{safe_title}_{timestamp}.{args.mode}"
 
-    # Сбор всех шаблонов игнорирования
+    # Сбор всех шаблонов исключений
+    #ignore_patterns = list(DEFAULT_IGNORE_PATTERNS)
+    #if args.exclude:
+    #    user_patterns = [p.strip() for p in args.exclude.split(",") if p.strip()]
+    #    ignore_patterns.extend(user_patterns)
+    #if args.use_gitignore:
+    #    ignore_patterns.extend(parse_gitignore(input_path))
+
+    # Сбор всех шаблонов исключений
     ignore_patterns = list(DEFAULT_IGNORE_PATTERNS)
+    
+    # Источник 1: Из командной строки
     if args.exclude:
         user_patterns = [p.strip() for p in args.exclude.split(",") if p.strip()]
         ignore_patterns.extend(user_patterns)
+        
+    # Источник 2: Из файла .gitignore
     if args.use_gitignore:
         ignore_patterns.extend(parse_gitignore(input_path))
+        
+    # Источник 3: Из текстового файла списка исключений
+    if args.exclude_list:
+        ext_list_path = Path(args.exclude_list).resolve()
+        if ext_list_path.is_file():
+            try:
+                with open(ext_list_path, "r", encoding="utf-8", errors="ignore") as ef:
+                    for line in ef:
+                        line = line.strip()
+                        # Пропускаем пустые строки и комментарии
+                        if line and not line.startswith("#"):
+                            ignore_patterns.append(line)
+            except Exception as e:
+                print(f"Предупреждение: Не удалось прочитать файл списка исключений: {e}")
+        else:
+            print(f"Предупреждение: Файл списка исключений не найден: {args.exclude_list}")
+
 
     # Сбор файлов проекта
     code_blocks = []
