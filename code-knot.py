@@ -325,6 +325,8 @@ def main():
     # Поехали
     start_time = time.time()
 
+    print(f"Processing: {input_path}")
+
 
     # Определение заголовка проекта
     project_title = args.title if args.title else input_path.name

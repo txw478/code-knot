@@ -7,6 +7,8 @@
 *.rar
 *.7z
 
+*.ck*
+
 *.txt
 *.bat
 *.bak
