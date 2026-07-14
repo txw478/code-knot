@@ -168,9 +168,9 @@ def generate_html(title, code_blocks, args):
 </html>
 """)
 
-    # Генерируем оглавление (TOC), если включен флаг -l
+    # Генерируем оглавление (TOC), если включен соотв. флаг
     toc_block = ""
-    if args.file_list and code_blocks:
+    if args.add_toc and code_blocks:
         toc_items = []
         for idx, (file_path, _) in enumerate(code_blocks):
             # Создаем безопасный ID для ссылки (заменяем спецсимволы на дефисы)
@@ -180,7 +180,7 @@ def generate_html(title, code_blocks, args):
         
         toc_block = (
             '<div class="toc-container">\n'
-            '    <div class="toc-title">Содержание проекта:</div>\n'
+            '    <div class="toc-title">Files:</div>\n'
             '    <ul class="toc-list">\n'
             + "\n".join(toc_items) +
             '\n    </ul>\n'
@@ -254,19 +254,20 @@ def main():
     parser = argparse.ArgumentParser(description="Объединение исходных кодов проекта в один файл.")
     
     #parser.add_argument("-i", "--input", default=".", help="Путь к папке проекта (по умолчанию: текущая).")
-    parser.add_argument("input", help="Путь к папке проекта.")
-    parser.add_argument("-i", "--input-files", default="", help="Маски включаемых файлов через запятую (например: *.h,*.c).")
-    parser.add_argument("-it", "--input-file-list", default=None, help="Путь к текстовому файлу со списком включаемых файлов/масок (по одной на строку).")
-    parser.add_argument("-l", "--file-list", action="store_true", help="HTML: Добавить список файлов с быстрыми ссылками в начале страницы.")
+    parser.add_argument("folder", help="Путь к папке проекта.")
+    parser.add_argument("-i", "--include", default="", help="Маски включаемых файлов через запятую (например: *.h,*.c).")
+    parser.add_argument("-it", "--include-list", default=None, help="Путь к текстовому файлу со списком включаемых файлов/масок (по одной на строку).")
+    parser.add_argument("-e", "--exclude", default="", help="Маски исключаемых файлов через запятую (например, *.log,*.bak).")
+    parser.add_argument("-et", "--exclude-list", default=None, help="Путь к текстовому файлу со списком исключаемых файлов/масок (по одной на строку).")
+    parser.add_argument("-eg", "--use-gitignore", action="store_true", help="Использовать список исключений из файла .gitignore проекта.")
 
 
     parser.add_argument("-o", "--output", default=None, help="Путь к выходящему файлу (по умолчанию авто-имя).")
     parser.add_argument("-m", "--mode", choices=["html", "txt"], default="html", help="Формат результата: html или txt.")
     parser.add_argument("-t", "--title", default=None, help="Название проекта (по умолчанию: имя папки).")
+    parser.add_argument("-c", "--add-toc", action="store_true", help="Добавить список файлов с быстрыми ссылками в начале страницы (для режима HTML).")
     parser.add_argument("-s", "--spacing", type=int, default=2, help="Интервал между файлами в строках (по умолчанию: 2).")
     parser.add_argument("-n", "--line-numbers", action="store_true", help="Включить нумерацию строк.")
-    parser.add_argument("-e", "--exclude", default="", help="Дополнительные маски исключений через запятую.")
-    parser.add_argument("-eg", "--use-gitignore", action="store_true", help="Использовать правила из .gitignore.")
     parser.add_argument("-q", "--quiet", action="store_true", help="Отключить подробный вывод прогресса.")
     
     # Специфичные настройки для HTML
@@ -277,7 +278,7 @@ def main():
 
     args = parser.parse_args()
 
-    input_path = Path(args.input).resolve()
+    input_path = Path(args.folder).resolve()
     if not input_path.is_dir():
         print(f"Ошибка: Указанный путь не является директорией: {input_path}")
         sys.exit(1)
@@ -308,19 +309,19 @@ def main():
 
     
     ### # Подготовка масок для включения (белый список)
-    ### include_patterns = [p.strip() for p in args.input_files.split(",") if p.strip()]
+    ### include_patterns = [p.strip() for p in args.include.split(",") if p.strip()]
     
     # ----
     # Собираем маски для включения (белый список)
     include_patterns = []
     
     # Источник 1: Из командной строки (-i)
-    if args.input_files:
-        include_patterns.extend([p.strip() for p in args.input_files.split(",") if p.strip()])
+    if args.include:
+        include_patterns.extend([p.strip() for p in args.include.split(",") if p.strip()])
         
     # Источник 2: Из текстового файла списка (-it)
-    if args.input_file_list:
-        list_path = Path(args.input_file_list).resolve()
+    if args.include_list:
+        list_path = Path(args.include_list).resolve()
         if list_path.is_file():
             try:
                 with open(list_path, "r", encoding="utf-8", errors="ignore") as lf:
@@ -330,9 +331,9 @@ def main():
                         if line and not line.startswith("#"):
                             include_patterns.append(line)
             except Exception as e:
-                print(f"Предупреждение: Не удалось прочитать файл списка {args.input_file_list}: {e}")
+                print(f"Предупреждение: Не удалось прочитать файл списка {args.include_list}: {e}")
         else:
-            print(f"Предупреждение: Файл списка не найден: {args.input_file_list}")
+            print(f"Предупреждение: Файл списка не найден: {args.include_list}")
     # ----
 
     # Обходим дерево папок
