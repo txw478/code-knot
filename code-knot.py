@@ -446,7 +446,15 @@ def main():
             full_path = os.path.join(root, file)
             rel_path = os.path.relpath(full_path, input_path)
 
+            # Оптимальная последовательность проверок: белый список -> черный список -> бинарность
 
+            # Проверка по белому списку
+            if include_patterns and not matches_any_pattern(rel_path, include_patterns):
+                # Файл не подходит под маску включения, пропускаем его
+                files_ignored += 1  # Учитываем пропущенный файл в статистике
+                if not args.quiet:
+                    print(f"[SKIPPED (filtered)]: {rel_path}")
+                continue
 
             # Проверка по черному списку + .gitignore + кастомные
             if matches_any_pattern(rel_path, ignore_patterns):
@@ -460,14 +468,6 @@ def main():
                 files_ignored += 1
                 if not args.quiet:
                     print(f"[SKIPPED (binary)]:   {rel_path}")
-                continue
-
-            # Проверка по белому списку (если он задан)
-            if include_patterns and not matches_any_pattern(rel_path, include_patterns):
-                # Файл не подходит под маску включения, пропускаем его тихо (без спама в консоль)
-                files_ignored += 1  # Учитываем пропущенный файл в статистике
-                if not args.quiet:
-                    print(f"[SKIPPED (filtered)]: {rel_path}")
                 continue
 
 
