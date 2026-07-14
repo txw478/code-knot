@@ -9,8 +9,8 @@ It is ideal for code reviews, offline archiving, printing source trees, or shari
 - **HTML Layout**: Renders an IDE-like monospace code structure preserving indentation, featuring an optional Table of Contents (TOC) driven by native HTML anchors.
 - **Plain Text Mode**: Generates flat, lightweight text ledgers separated by clear ASCII borders. This format is fully optimized for LLMs and AI coding agents (such as ChatGPT, Claude, and DeepSeek), allowing you to inject full-project context into AI chats without wasting token overhead on HTML markup.
 - **Tab Normalization**: Automatically converts mixed indentation, preventing layouts from breaking in browsers.
+- **Configuration as Code**: Automatically detects and respects `.ckinclude` (files/wildcards to include) and `.ckignore` (files/wildcards to ignore) profiles placed directly in your project folder, reducing CLI syntax clutter.
 - **Hierarchical Filtering**: Implements a strict, deterministic evaluation pipeline: **Exclusions (Blacklist) ➔ Binary Checks ➔ Inclusions (Whitelist)**. This ensures that explicit exclusions always take absolute priority and console logs accurately report the true reason a file was skipped.
-- **Configuration as Code**: Automatically detects and respects `.ckinclude` and `.ckignore` profiles placed directly in your project folder, reducing CLI syntax clutter.
 
 ---
 
@@ -62,22 +62,22 @@ python code-knot.py [PATH] [OPTIONS]
 ## Profile Isolation & Fallback Logic
 
 - If `-it` or `-et` flags are **omitted**, the tool will silently search for and apply `.ckinclude` and `.ckignore` from the root of your target `folder`.
-- If you pass **explicit file paths** (e.g., `code-knot . -it custom_profile.txt`), the tool will process that specific file and **ignore** the default local `.ckinclude` or `.ckignore` rules, ensuring isolation for your custom build profiles.
+- If you pass **explicit file paths** (e.g., `code-knot . -it custom_includes.txt -et custom_excludes.txt`), the tool will process that specific files and **ignore** the default local `.ckinclude` or `.ckignore` rules, ensuring isolation for your custom build profiles.
 
 ---
 
 ## Practical Examples
 
 ### 1. Code Review Setup (C/C++ Header Audit)
-Consolidate only header files from a source directory, generate a jump-list at the top, and apply line numbers for tracking:
+Consolidate only header files from a source directory, generate a jump-list (ToC) at the top, and apply line numbers for tracking:
 ```bash
-python code-knot.py /path/to/project -i "*.h" -l -n
+python code-knot.py /path/to/project -i "*.h" -c -n
 ```
 
-### 2. High-Contrast Dark Theme
-Export an entire web project codebase skipping standard dependencies via `.gitignore` rules into a custom dark mode palette:
+### 2. Dark Theme
+Export an entire project codebase in the current directory skipping standard dependencies via `.gitignore` rules into a custom dark ConEmu-style palette:
 ```bash
-python code-knot.py . -eg --bg-color "#1e1e1e" --text-color "#d4d4d4" --title-color "#4fc1ff"
+python code-knot.py . -eg --bg-color "#002b36" --text-color "#eee8d5" --title-color "#2aa198"
 ```
 
 ### 3. Plain Text Assembly
@@ -90,7 +90,7 @@ python code-knot.py /path/to/src -i "*.py" -m txt -s 4 -o codebase_backup.txt
 If you need to combine specific files rather than entire extensions, list them directly inside the inclusion parameter:
 
 ```bash
-python code-knot.py /path/to/project -i "main.c, support.c" -l -n -o review_package.html
+python code-knot.py /path/to/project -i "main.c, support.c, iodriver.h" -c -n -o review_package.html
 ```
 
 * **Use-Case (On-the-Go Code Review):** Imagine a reviewer who is traveling and only has a tablet on hand without any development environment installed. A developer can package just the modified files for review. The reviewer receives a single `review_package.html` file, opens it in any mobile browser, uses the top anchors to jump between files, and can comfortably leverage the browser's native **Back** button/gesture to return to the file list.
@@ -113,11 +113,11 @@ For repetitive builds, you can maintain a static list of specific files or patte
 python code-knot.py /path/to/project -it files_to_pack.txt -i "*.md" -l -n
 ```
 
-* **Use-Case:** If `files_to_pack.txt` contains core files like `main.c` and `iodriver.h`, this command will automatically bundle those specific core files **AND** search the directory for any markdown (`*.md`) documentation files on the fly. Both sources are merged into a single comprehensive HTML package with line numbers and a table of contents.
+* **Use-Case:** If `files_to_pack.txt` contains files like `main.c` and `*.h`, this command will automatically bundle those specific core files **AND** search the directory for any markdown (`*.md`) documentation files on the fly. Both sources are merged into a single comprehensive HTML package with line numbers and a table of contents.
 
 
 ### 7. Advanced Profiles Using Include and Exclude Lists
-For complex enterprise environments or massive codebases, you can completely isolate your sync profile by maintaining both an inclusion list (`dev_files.txt`) and a custom exclusion ledger (`legacy_ignore.txt`):
+For complex enterprise environments or massive codebases, you can completely isolate your sync profile by maintaining both an inclusion list (e.g. `dev_files.txt`) and a custom exclusion ledger (e.g. `legacy_ignore.txt`):
 ```bash
 python code-knot.py /path/to/project -it dev_files.txt -et legacy_ignore.txt -c -n
 ```
