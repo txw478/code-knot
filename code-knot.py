@@ -284,10 +284,21 @@ def main():
     #parser.add_argument("-i", "--input", default=".", help="Путь к папке проекта (по умолчанию: текущая).")
     parser.add_argument("folder", help="Путь к папке проекта.")
     parser.add_argument("-i", "--include", default="", help="Маски включаемых файлов через запятую (например: *.h,*.c).")
-    parser.add_argument("-it", "--include-list", default=None, help="Путь к текстовому файлу со списком включаемых файлов/масок (по одной на строку).")
+    #parser.add_argument("-it", "--include-list", default=None, help="Путь к текстовому файлу со списком включаемых файлов/масок (по одной на строку).")
     parser.add_argument("-e", "--exclude", default="", help="Маски исключаемых файлов через запятую (например, *.log,*.bak).")
-    parser.add_argument("-et", "--exclude-list", default=None, help="Путь к текстовому файлу со списком исключаемых файлов/масок (по одной на строку).")
+    #parser.add_argument("-et", "--exclude-list", default=None, help="Путь к текстовому файлу со списком исключаемых файлов/масок (по одной на строку).")
     parser.add_argument("-eg", "--use-gitignore", action="store_true", help="Использовать список исключений из файла .gitignore проекта.")
+
+    parser.add_argument(
+        "-it", "--include-list", 
+        nargs="?", const="", default=None, 
+        help="Путь к файлу со списком включений. Если указан без пути или опущен, ищется .ckinclude в папке."
+    )
+    parser.add_argument(
+        "-et", "--exclude-list", 
+        nargs="?", const="", default=None, 
+        help="Путь к файлу со списком исключений. Если указан без пути или опущен, ищется .ckignore в папке."
+    )
 
 
     parser.add_argument("-o", "--output", default=None, help="Путь к выходящему файлу (по умолчанию авто-имя).")
@@ -326,83 +337,109 @@ def main():
         safe_title = "".join([c if c.isalnum() or c in "-_" else "_" for c in project_title])
         args.output = f"{safe_title}_{timestamp}.{args.mode}"
 
-    # Сбор всех шаблонов исключений
-    #ignore_patterns = list(DEFAULT_IGNORE_PATTERNS)
-    #if args.exclude:
-    #    user_patterns = [p.strip() for p in args.exclude.split(",") if p.strip()]
-    #    ignore_patterns.extend(user_patterns)
-    #if args.use_gitignore:
-    #    ignore_patterns.extend(parse_gitignore(input_path))
 
-    # Сбор всех шаблонов исключений
+
+
+
+    # 1. СБОР МАСОК ДЛЯ ВКЛЮЧЕНИЯ
+    include_patterns = []
+    target_include_path = None
+
+    if args.include_list is None:
+        # Сценарий А: Флаг вообще не указан. Тихо ищем .ckinclude в папке проекта.
+        default_file = input_path / ".ckinclude"
+        if default_file.is_file():
+            target_include_path = default_file
+    elif args.include_list == "":
+        # Сценарий Б: Флаг указан, но пустой. Предупреждаем и ищем .ckinclude.
+        print("Notice: No path provided for --include-list (-it). Searching for default '.ckinclude' in the project folder...")
+        default_file = input_path / ".ckinclude"
+        if default_file.is_file():
+            target_include_path = default_file
+        else:
+            print("Notice: Default '.ckinclude' file not found.")
+    else:
+        # Сценарий В: Явно указан путь. Игнорируем стандартный .ckinclude.
+        explicit_path = Path(args.include_list).resolve()
+        if explicit_path.is_file():
+            target_include_path = explicit_path
+        else:
+            print(f"Warning: Specified include list file not found: {args.include_list}")
+
+    # Чтение файла включений, если он определен
+    if target_include_path:
+        try:
+            with open(target_include_path, "r", encoding="utf-8", errors="ignore") as lf:
+                for line in lf:
+                    line = line.strip()
+                    if line and not line.startswith("#"):
+                        include_patterns.append(line)
+            if not args.quiet:
+                print(f"[CONFIG]: Loaded inclusion rules from {target_include_path.name}")
+        except Exception as e:
+            print(f"Warning: Failed to read include file {target_include_path.name}: {e}")
+
+    # Добавляем маски из обычного флага -i, если они есть
+    if args.include:
+        include_patterns.extend([p.strip() for p in args.include.split(",") if p.strip()])
+
+
+    # 2. СБОР МАСОК ДЛЯ ИСКЛЮЧЕНИЯ (ЧЕРНЫЙ СПИСОК)
     ignore_patterns = list(DEFAULT_IGNORE_PATTERNS)
-    
-    # Источник 1: Из командной строки
+    target_exclude_path = None
+
+    if args.exclude_list is None:
+        # Сценарий А: Флаг вообще не указан. Тихо ищем .ckignore в папке проекта.
+        default_file = input_path / ".ckignore"
+        if default_file.is_file():
+            target_exclude_path = default_file
+    elif args.exclude_list == "":
+        # Сценарий Б: Флаг указан, но пустой. Предупреждаем и ищем .ckignore.
+        print("Notice: No path provided for --exclude-list (-et). Searching for default '.ckignore' in the project folder...")
+        default_file = input_path / ".ckignore"
+        if default_file.is_file():
+            target_exclude_path = default_file
+        else:
+            print("Notice: Default '.ckignore' file not found.")
+    else:
+        # Сценарий В: Явно указан путь. Игнорируем стандартный .ckignore.
+        explicit_path = Path(args.exclude_list).resolve()
+        if explicit_path.is_file():
+            target_exclude_path = explicit_path
+        else:
+            print(f"Warning: Specified exclude list file not found: {args.exclude_list}")
+
+    # Чтение файла исключений, если он определен
+    if target_exclude_path:
+        try:
+            with open(target_exclude_path, "r", encoding="utf-8", errors="ignore") as ef:
+                for line in ef:
+                    line = line.strip()
+                    if line and not line.startswith("#"):
+                        ignore_patterns.append(line)
+            if not args.quiet:
+                print(f"[CONFIG]: Loaded exclusion rules from {target_exclude_path.name}")
+        except Exception as e:
+            print(f"Warning: Failed to read exclude file {target_exclude_path.name}: {e}")
+
+    # Добавляем маски из .gitignore (-eg) и обычного флага -e
+    if args.use_gitignore:
+        ignore_patterns.extend(parse_gitignore(input_path))
     if args.exclude:
         user_patterns = [p.strip() for p in args.exclude.split(",") if p.strip()]
         ignore_patterns.extend(user_patterns)
-        
-    # Источник 2: Из файла .gitignore
-    if args.use_gitignore:
-        ignore_patterns.extend(parse_gitignore(input_path))
-        
-    # Источник 3: Из текстового файла списка исключений
-    if args.exclude_list:
-        ext_list_path = Path(args.exclude_list).resolve()
-        if ext_list_path.is_file():
-            try:
-                with open(ext_list_path, "r", encoding="utf-8", errors="ignore") as ef:
-                    for line in ef:
-                        line = line.strip()
-                        # Пропускаем пустые строки и комментарии
-                        if line and not line.startswith("#"):
-                            ignore_patterns.append(line)
-            except Exception as e:
-                print(f"Warning: Failed to read exclusion list file {args.exclude_list}: {e}")
-
-        else:
-            print(f"Warning: Exclusion list file not found: {args.exclude_list}")
 
 
 
-    # Сбор файлов проекта
+
+
     code_blocks = []
     files_added = 0
     files_ignored = 0
 
-    
-    ### # Подготовка масок для включения (белый список)
-    ### include_patterns = [p.strip() for p in args.include.split(",") if p.strip()]
-    
-    # ----
-    # Собираем маски для включения (белый список)
-    include_patterns = []
-    
-    # Источник 1: Из командной строки (-i)
-    if args.include:
-        include_patterns.extend([p.strip() for p in args.include.split(",") if p.strip()])
-        
-    # Источник 2: Из текстового файла списка (-it)
-    if args.include_list:
-        list_path = Path(args.include_list).resolve()
-        if list_path.is_file():
-            try:
-                with open(list_path, "r", encoding="utf-8", errors="ignore") as lf:
-                    for line in lf:
-                        line = line.strip()
-                        # Пропускаем пустые строки и комментарии, если они есть
-                        if line and not line.startswith("#"):
-                            include_patterns.append(line)
-            except Exception as e:
-                print(f"Warning: Failed to read inclusion list file {args.include_list}: {e}")
-        else:
-            print(f"Warning: Inclusion list file not found: {args.include_list}")
-
-    # ----
-
     # Обходим дерево папок
     for root, dirs, files in os.walk(input_path):
-        # Фильтруем папки на лету (черный список)
+        # Фильтруем папки на лету
         dirs[:] = [d for d in dirs if not matches_any_pattern(os.path.join(root, d), ignore_patterns)]
         
         for file in files:
@@ -412,9 +449,12 @@ def main():
             # Проверка по белому списку (если он задан)
             if include_patterns and not matches_any_pattern(rel_path, include_patterns):
                 # Файл не подходит под маску включения, пропускаем его тихо (без спама в консоль)
+                files_ignored += 1  # Учитываем пропущенный файл в статистике
+                if not args.quiet:
+                    print(f"[SKIPPED (filtered)]: {rel_path}")
                 continue
 
-            # Проверка по маскам (черный список + .gitignore + кастомные)
+            # Проверка по черному списку + .gitignore + кастомные
             if matches_any_pattern(rel_path, ignore_patterns):
                 files_ignored += 1
                 if not args.quiet:
