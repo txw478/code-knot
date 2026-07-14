@@ -6,10 +6,9 @@ It is ideal for code reviews, offline archiving, printing source trees, or shari
 
 ## Features
 
-- **Inclusion & Exclusion Filtering**: Supports explicit inclusion masks (`--input-files`) and automated exclusion parsing directly from existing `.gitignore` files.
 - **HTML Layout**: Renders an IDE-like monospace code structure preserving indentation, featuring an optional Table of Contents (TOC) driven by native HTML anchors.
+- **Plain Text Mode**: Generates flat, lightweight text ledgers separated by clear ASCII borders. This format is fully optimized for LLMs and AI coding agents (such as ChatGPT, Claude, and DeepSeek), allowing you to inject full-project context into AI chats without wasting token overhead on HTML markup.
 - **Tab Normalization**: Automatically converts mixed indentation, preventing layouts from breaking in browsers.
-- **Zero External Dependencies**: Built strictly using the Python Standard Library.
 - **Hierarchical Filtering**: Implements a strict, deterministic evaluation pipeline: **Exclusions (Blacklist) ➔ Binary Checks ➔ Inclusions (Whitelist)**. This ensures that explicit exclusions always take absolute priority and console logs accurately report the true reason a file was skipped.
 - **Configuration as Code**: Automatically detects and respects `.ckinclude` and `.ckignore` profiles placed directly in your project folder, reducing CLI syntax clutter.
 
