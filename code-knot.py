@@ -8,6 +8,9 @@ import time
 from pathlib import Path
 from string import Template
 
+version_major = 0
+version_minor = 1
+
 # Встроенный черный список расширений и папок (уровень защиты 1)
 DEFAULT_IGNORE_PATTERNS = [
     # Папки
@@ -180,7 +183,7 @@ def generate_html(title, code_blocks, args):
         
         toc_block = (
             '<div class="toc-container">\n'
-            '    <div class="toc-title">Файлы:</div>\n'
+            '    <div class="toc-title">Files:</div>\n'
             '    <ul class="toc-list">\n'
             + "\n".join(toc_items) +
             '\n    </ul>\n'
@@ -230,10 +233,10 @@ def generate_txt(title, code_blocks, args):
     separator = "=" * 80 + "\n"
     spacing_lines = "\n" * args.spacing
     
-    content = f"ПРОЕКТ: {title}\n" + separator + "\n"
+    content = f"PROJECT: {title}\n" + separator + "\n"
     
     for file_path, lines in code_blocks:
-        content += f"ФАЙЛ: {file_path}\n" + separator
+        content += f"FILE: {file_path}\n" + separator
         
         for idx, line in enumerate(lines, 1):
             if args.line_numbers:
@@ -248,8 +251,11 @@ def generate_txt(title, code_blocks, args):
     return content
 
 def main():
-    start_time = time.time()
-    
+
+    global version_major, version_minor
+
+    print(f"flac-check {version_major}.{version_minor}")
+
     # Настройка парсера аргументов командной строки
     parser = argparse.ArgumentParser(description="Объединение исходных кодов проекта в один файл.")
     
@@ -282,6 +288,10 @@ def main():
     if not input_path.is_dir():
         print(f"Ошибка: Указанный путь не является директорией: {input_path}")
         sys.exit(1)
+
+    # Поехали
+    start_time = time.time()
+
 
     # Определение заголовка проекта
     project_title = args.title if args.title else input_path.name
