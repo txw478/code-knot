@@ -118,6 +118,52 @@ python code-knot.py /path/to/project -it dev_files.txt -et legacy_ignore.txt -c 
 
 ---
 
+## Creating a Standalone Executable & Global CLI Access
+
+If you want to run `code-knot` as a standard system utility, follow these steps to build a standalone executable and make it accessible globally across your system.
+
+### Step 1: Package into a Standalone Executable
+Use **PyInstaller** (works perfectly on Windows 7/10/11, Linux, and macOS). 
+
+1. Install PyInstaller via terminal:
+   ```bash
+   pip install pyinstaller
+   ```
+2. Build a single-file executable (the `--onefile` flag bundles everything into one binary, and `--clean` clears the cache):
+   ```bash
+   pyinstaller --onefile --clean code-knot.py
+   ```
+3. Once the build finishes, find your compiled binary inside the generated **`dist/`** folder (`code-knot.exe` on Windows or `code-knot` on Linux/macOS). You can delete the `build/` directory and `.spec` file.
+
+---
+
+### Step 2: Make it Accessible Globally
+
+To invoke `code-knot` from any folder in your terminal, place the executable into a directory tracked by your system's environment variables.
+
+#### On Windows (7, 10, 11)
+1. Move your compiled `code-knot.exe` from the `dist/` folder into a dedicated folder, for example: `C:\tools`.
+2. Add this folder to your system `PATH`.
+3. Restart your terminal (Command Prompt or PowerShell) to apply changes.
+
+#### On Linux / macOS
+1. Move the compiled binary into your local binary directory:
+   ```bash
+   mv dist/code-knot ~/.local/bin/
+   ```
+   *(Alternatively, use `/usr/local/bin/` if you want it available for all users via sudo).*
+2. Ensure the file has execution permissions:
+   ```bash
+   chmod +x ~/.local/bin/code-knot
+   ```
+3. If `~/.local/bin` is not yet in your PATH, append it to your shell configuration file (`.bashrc` or `.zshrc`):
+   ```bash
+   echo 'export PATH="HOME/.local/bin:PATH"' >> ~/.bashrc
+   source ~/.bashrc
+   ```
+
+---
+
 ## License
 
 This utility is distributed under the MIT License. Feel free to fork, modify, and integrate it into your automated deployment pipelines.
