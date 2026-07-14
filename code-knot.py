@@ -254,7 +254,7 @@ def main():
 
     global version_major, version_minor
 
-    print(f"flac-check {version_major}.{version_minor}")
+    print(f"code-knot {version_major}.{version_minor}")
 
     # Настройка парсера аргументов командной строки
     parser = argparse.ArgumentParser(description="Объединение исходных кодов проекта в один файл.")
