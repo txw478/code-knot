@@ -130,8 +130,11 @@ Instead of passing long strings of arguments in your terminal every time, you ca
 **`.ckinclude`**:
 ```text
 # Only pack core source and headers
+
 src/*.c
 include/*.h
+# You can comment out unnecessary lines with the hash symbol, like this:
+# include/dev*.h
 ```
 
 **`.ckignore`**:
