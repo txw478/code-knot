@@ -301,7 +301,13 @@ def main():
     )
 
 
-    parser.add_argument("-o", "--output", default=None, help="Путь к выходящему файлу (по умолчанию авто-имя).")
+    #parser.add_argument("-o", "--output", default=None, help="Путь к выходному файлу (по умолчанию авто-имя).")
+    
+    # Взаимоисключающая группа для логики вывода файла
+    output_group = parser.add_mutually_exclusive_group()
+    output_group.add_argument("-o", "--output", default=None, help="Путь к выходному файлу (по умолчанию авто-имя в указанной папке).")
+    output_group.add_argument("-od", "--output-dest", action="store_true", help="Записать выходной файл непосредственно в целевую папку.")
+    
     parser.add_argument("-m", "--mode", choices=["html", "txt"], default="html", help="Формат результата: html или txt.")
     parser.add_argument("-t", "--title", default=None, help="Название проекта (по умолчанию: имя папки).")
     parser.add_argument("-c", "--add-toc", action="store_true", help="Добавить список файлов с быстрыми ссылками в начале страницы (для режима HTML).")
@@ -337,10 +343,15 @@ def main():
     if not args.output:
         timestamp = datetime.datetime.now().strftime("%Y%m%d_%H%M%S")
         safe_title = "".join([c if c.isalnum() or c in "-_" else "_" for c in project_title])
-        args.output = f"{safe_title}_{timestamp}.{args.mode}"
-
-
-
+        #args.output = f"{safe_title}_{timestamp}.{args.mode}"
+        default_filename = f"{safe_title}_{timestamp}.{args.mode}"
+    
+        if args.output_dest:
+        # Если указан флаг -od, сохраняем в папку проекта с дефолтным именем
+            args.output = str(input_path / default_filename)
+        else:
+        # Иначе сохраняем в текущую рабочую директорию, откуда запущен скрипт
+            args.output = default_filename
 
 
     # 1. СБОР МАСОК ДЛЯ ВКЛЮЧЕНИЯ
@@ -518,7 +529,7 @@ def main():
     print("\n" + "=" * 40)
     print(" PROCESSING SUMMARY")
     print("=" * 40)
-    print(f"Output file created:  {args.output}")
+    print(f"Output file created:  {Path(args.output).resolve()}")
     print(f"Files added:          {files_added}")
     print(f"Files skipped:        {files_ignored}")
     print(f"Execution time:       {duration:.2f} sec.")
